@@ -5,8 +5,7 @@ name: Depuración quincenal
 #   - artefactos de Actions con más de 15 días.
 # Corre con el token del propio repositorio: no necesita secretos.
 on:
-  schedule:
-    - cron: '30 16 1,16 * *' # 11:30 Bogotá
+  # Lo lanza el orquestador de horarios (Cloud Scheduler) a las 11:30, hora de Bogotá.
   workflow_dispatch:
 
 permissions:
