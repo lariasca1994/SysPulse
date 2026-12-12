@@ -49,7 +49,7 @@ siguiendo las prácticas de **ITIL v4** que aplican a un equipo de operaciones.
   minutos.
 - **Incidentes ITIL:** ciclo de vida completo, prioridad por impacto × urgencia, SLA de respuesta y
   resolución con pausa en espera, y escalamiento funcional y jerárquico.
-- **Avisos por nivel:** Telegram y correo, sin repetir avisos.
+- **Avisos por nivel:** Telegram y correo, sin repetir avisos y solo de lunes a viernes de 9:00 a 16:00 (hora de Colombia); fuera de ese horario no se envían.
 - **Salas:** canal general y una sala por incidente en tiempo real, con presencia y registro de
   cada cambio.
 - **Analítica ITIL:** SLA, MTTA, MTTR, escalamiento, resolución en primer nivel, reaperturas,

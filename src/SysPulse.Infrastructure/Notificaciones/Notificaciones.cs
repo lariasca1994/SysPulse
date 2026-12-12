@@ -84,6 +84,12 @@ public sealed partial class DespachadorNotificaciones(
     public async Task EnviarAsync(Aviso aviso, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(aviso);
+        // Horario de notificaciones: solo L-V de 9:00 a 16:00 (Colombia). Fuera de él el aviso se descarta.
+        if (!HorarioNotificaciones.Permitido(DateTime.UtcNow))
+        {
+            LogFueraDeHorario(aviso.Motivo, aviso.Clave);
+            return;
+        }
         if (aviso.Enfriamiento is { } enfriamiento && await EnEnfriamientoAsync(aviso, enfriamiento, ct).ConfigureAwait(false))
         {
             LogEnfriamiento(aviso.Motivo, aviso.Clave);
@@ -204,6 +210,9 @@ public sealed partial class DespachadorNotificaciones(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Aviso {Motivo} omitido por enfriamiento ({Clave})")]
     private partial void LogEnfriamiento(string motivo, string clave);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Aviso {Motivo} ({Clave}) descartado: fuera del horario de notificaciones (L-V 9-16)")]
+    private partial void LogFueraDeHorario(string motivo, string clave);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Falló un envío de notificación: {Mensaje}")]
     private partial void LogFalloCanal(string mensaje);

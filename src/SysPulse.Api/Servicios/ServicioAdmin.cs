@@ -196,6 +196,8 @@ public sealed partial class ServicioAdmin(
     /// <summary>Decisiones sobre el rol (aprobada, rechazada, revocada): solo por Telegram, sin gastar la cuota de correo.</summary>
     private async Task AvisarAsync(UsuarioDoc u, string texto, CancellationToken ct)
     {
+        // Horario de notificaciones (L-V 9-16, Colombia): fuera de él no se avisa; la decisión ya quedó aplicada y visible.
+        if (!HorarioNotificaciones.Permitido(DateTime.UtcNow)) return;
         try
         {
             if (u.Telegram is { Verificado: true, ChatId: { } chatId }) await telegram.EnviarAsync(chatId, texto, ct: ct).ConfigureAwait(false);
