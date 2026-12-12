@@ -77,7 +77,7 @@ En el inicio de sesión pulsa **Regístrate**.
 | 2 | Correo | Un correo al que tengas acceso: te llega un enlace para confirmarlo |
 | 3 | Tu nivel | **N1** (primer nivel), **N2** (diagnóstico avanzado) o **N3** (especialista) |
 | 4 | Telegram | Elige si escribes tu **@usuario** o tu **número** |
-| 5 | Usuario de Telegram | Tu usuario; ahí recibes los avisos de tu nivel |
+| 5 | Usuario de Telegram | Tu usuario; ahí recibes los avisos de tu nivel (de lunes a viernes, de 9:00 a 16:00) |
 | 6 | Contraseña | Mínimo 12 caracteres; mejor una frase larga |
 | 7 | Confirmar contraseña | La misma contraseña |
 | 8 | Crear cuenta | Crea la cuenta; queda activa al confirmar tu correo y tu Telegram |
@@ -259,6 +259,11 @@ verificación en dos pasos y tu nivel.
 
 **¿Por qué la primera visita tarda un poco?** El servicio se suspende cuando nadie lo usa y tarda
 hasta un minuto en reactivarse; la web lo indica con un aviso.
+
+**¿Cuándo llegan los avisos por Telegram y correo?** Solo de lunes a viernes, de 9:00 a 16:00 (hora
+de Colombia). Fuera de ese horario no se envía ningún aviso; los incidentes y eventos siguen
+registrándose y se ven en la plataforma. Los códigos que tú pides (verificación o recuperación) sí
+llegan a cualquier hora.
 
 **¿Por qué un incidente subió de nivel?** Se acercó o venció su SLA: el escalamiento es automático.
 
