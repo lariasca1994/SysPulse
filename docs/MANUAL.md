@@ -265,6 +265,11 @@ de Colombia). Fuera de ese horario no se envía ningún aviso; los incidentes y 
 registrándose y se ven en la plataforma. Los códigos que tú pides (verificación o recuperación) sí
 llegan a cualquier hora.
 
+**¿Y los avisos del celular Android?** El mismo horario vale para todos los dispositivos. Fuera de
+él no aparecen los avisos de "SysPulse se detuvo" ni de actualización obligatoria (llegan al abrir
+el horario si siguen pendientes). Android exige un aviso mientras el monitoreo corre: fuera de
+horario queda en modo mínimo, sin ícono ni sonido, y el teléfono sigue midiendo.
+
 **¿Por qué un incidente subió de nivel?** Se acercó o venció su SLA: el escalamiento es automático.
 
 **¿Cómo agrego un equipo?** Un técnico N2 o N3 pulsa **Agregar equipo** en **Salud de hosts** y

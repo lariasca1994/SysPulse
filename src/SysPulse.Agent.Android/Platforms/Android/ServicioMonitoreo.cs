@@ -9,6 +9,7 @@ using SysPulse.Agent.Core;
 using SysPulse.Agent.Core.Buffer;
 using SysPulse.Agent.Core.Collectors;
 using SysPulse.Agent.Core.Envio;
+using SysPulse.Domain;
 
 namespace SysPulse.Agent.Android;
 
@@ -21,6 +22,9 @@ public sealed partial class ServicioMonitoreo : Service
 {
     public const string AccionDetener = "dev.syspulse.agent.DETENER";
     private const string Canal = "syspulse_monitoreo";
+    private const string CanalSilencioso = "syspulse_monitoreo_silencioso";
+    /// <summary>Si la notificación del servicio está en el canal normal (dentro del horario de avisos).</summary>
+    private bool _enHorario = true;
     private const int IdNotificacion = 1001;
 
     private static readonly ILoggerFactory Logs = Logcat.CrearFactory();
@@ -82,6 +86,9 @@ public sealed partial class ServicioMonitoreo : Service
 
     private static void AvisarDetenido(Context contexto)
     {
+        // Horario de notificaciones: fuera de L-V 9-16 (Colombia) no se avisa; el vigilante reintenta y, si el
+        // monitoreo sigue detenido, el aviso llega dentro del horario.
+        if (!HorarioNotificaciones.Permitido(DateTime.UtcNow)) return;
         if (contexto.GetSystemService(NotificationService) is not NotificationManager gestor) return;
         using (var canal = new NotificationChannel(CanalAviso, "Monitoreo detenido", NotificationImportance.High)
         {
@@ -131,13 +138,8 @@ public sealed partial class ServicioMonitoreo : Service
         }
 
         CrearCanal();
-        var notificacion = new Notification.Builder(this, Canal)
-            .SetContentTitle("SysPulse monitoreando")
-            .SetContentText("Batería, temperatura, memoria y red cada minuto")
-            .SetSmallIcon(Resource.Mipmap.appicon)
-            .SetOngoing(true)
-            .SetContentIntent(PendingIntent.GetActivity(this, 0, new Intent(this, typeof(MainActivity)), PendingIntentFlags.Immutable))
-            .Build();
+        _enHorario = HorarioNotificaciones.Permitido(DateTime.UtcNow);
+        var notificacion = NotificacionMonitoreo(_enHorario);
 
         if (OperatingSystem.IsAndroidVersionAtLeast(34))
         {
@@ -164,6 +166,7 @@ public sealed partial class ServicioMonitoreo : Service
                 _wakeLock?.Acquire();
             }
             _ = Task.Run(() => CorrerAsync(_cancelacion.Token));
+            _ = Task.Run(() => VigilarHorarioAsync(_cancelacion.Token));
         }
 
         return StartCommandResult.Sticky;
@@ -214,6 +217,41 @@ public sealed partial class ServicioMonitoreo : Service
         }
     }
 
+    /// <summary>
+    /// Horario de notificaciones (todos los dispositivos): cada minuto revisa si se entró o salió de L-V 9-16
+    /// (Colombia). Android exige una notificación mientras corre un servicio en primer plano (sin ella el monitoreo se
+    /// detiene), así que fuera del horario pasa al canal de prioridad mínima: sin ícono, sin sonido y plegada al fondo.
+    /// La actualización obligatoria se publica o retira con el mismo horario.
+    /// </summary>
+    private async Task VigilarHorarioAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(1), ct);
+            }
+            catch (System.OperationCanceledException)
+            {
+                return;
+            }
+            var permitido = HorarioNotificaciones.Permitido(DateTime.UtcNow);
+            ActualizadorAndroid.AplicarHorario(this, permitido);
+            if (permitido == _enHorario) continue;
+            _enHorario = permitido;
+            (GetSystemService(NotificationService) as NotificationManager)?.Notify(IdNotificacion, NotificacionMonitoreo(permitido));
+        }
+    }
+
+    private Notification NotificacionMonitoreo(bool enHorario) =>
+        new Notification.Builder(this, enHorario ? Canal : CanalSilencioso)
+            .SetContentTitle("SysPulse monitoreando")
+            .SetContentText(enHorario ? "Batería, temperatura, memoria y red cada minuto" : "Fuera del horario de avisos (L-V 9-16): sigue midiendo en silencio")
+            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetOngoing(true)
+            .SetContentIntent(PendingIntent.GetActivity(this, 0, new Intent(this, typeof(MainActivity)), PendingIntentFlags.Immutable))
+            .Build();
+
     /// <summary>La app se quitó de Recientes: algunos fabricantes cierran también el servicio, así que se programa su regreso.</summary>
     public override void OnTaskRemoved(Intent? rootIntent)
     {
@@ -245,5 +283,10 @@ public sealed partial class ServicioMonitoreo : Service
             Description = "Aviso permanente mientras SysPulse mide el teléfono",
         };
         gestor.CreateNotificationChannel(canal);
+        using var silencioso = new NotificationChannel(CanalSilencioso, "Monitoreo fuera de horario", NotificationImportance.Min)
+        {
+            Description = "Aviso mínimo (sin ícono ni sonido) fuera del horario de avisos L-V 9-16",
+        };
+        gestor.CreateNotificationChannel(silencioso);
     }
 }
