@@ -28,11 +28,14 @@ export async function POST(req: Request): Promise<Response> {
   if (!autorizado(req)) return respuesta(401);
   const c = await leerJson(req);
   if (!Array.isArray(c) || c.length === 0 || c.length > MAX_DOCUMENTOS) return respuesta(400);
-  const docs = c.map(documento);
-  if (docs.some((d) => d === null)) return respuesta(400);
+  // Una ventana vieja (más de 8 días) o inválida no puede bloquear el resto: si se rechazara el lote entero, el
+  // agente lo reenviaría igual para siempre. Se descarta, se guardan las válidas y queda la advertencia en el registro.
+  const docs = c.map(documento).filter((d): d is Record<string, unknown> => d !== null);
+  if (docs.length < c.length) console.warn(`metricas: se descartaron ${c.length - docs.length} de ${c.length} ventanas inválidas o con más de 8 días`);
+  if (docs.length === 0) return respuesta(204);
 
   try {
-    await (await base()).collection("metricas_5m").insertMany(docs as Record<string, unknown>[], { ordered: false });
+    await (await base()).collection("metricas_5m").insertMany(docs, { ordered: false });
   } catch (e) {
     // Lote reenviado tras un corte: las ventanas que ya estaban (clave duplicada) no son un error.
     const soloDuplicados = e instanceof MongoBulkWriteError
