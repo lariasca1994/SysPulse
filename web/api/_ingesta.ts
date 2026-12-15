@@ -8,8 +8,10 @@ import { MongoClient, type Db } from "mongodb";
 export const ID_HOST = /^(win|and)-[0-9a-f]{10}$/;
 export const CLAVE_METRICA = /^[A-Za-z0-9_]{1,80}$/;
 export const MAX_METRICAS = 200;
-export const MAX_DOCUMENTOS = 100;
-const MAX_CUERPO = 512 * 1024;
+/** Igual al lote máximo del agente (BufferLocal.AgregadosPendientes): con menos, un atraso de más de 100 ventanas quedaba en 400 para siempre. */
+export const MAX_DOCUMENTOS = 500;
+/** 500 ventanas caben holgadas; Vercel acepta cuerpos de hasta 4,5 MB. */
+const MAX_CUERPO = 4 * 1024 * 1024;
 
 let conexion: Promise<MongoClient> | null = null;
 
