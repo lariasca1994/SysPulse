@@ -126,7 +126,7 @@ public class NombrePortalTests
         foreach (var (asunto, html, _) in plantillas)
         {
             Assert.Contains("Monitoreo e incidentes TI", asunto, StringComparison.Ordinal);
-            Assert.Contains("Monitoreo e incidentes TI</td>", html, StringComparison.Ordinal);
+            Assert.Contains(">Monitoreo e incidentes TI</span></td>", html, StringComparison.Ordinal);
             Assert.DoesNotContain("SysPulse", html, StringComparison.Ordinal);
         }
     }
