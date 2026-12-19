@@ -32,13 +32,22 @@ public sealed class ClienteTelegram(HttpClient http, string? token)
 
     private Uri Url(string metodo) => new($"https://api.telegram.org/bot{token}/{metodo}");
 
-    public async Task<bool> EnviarAsync(long chatId, string texto, bool pedirContacto = false, bool quitarTeclado = false, CancellationToken ct = default)
+    /// <summary>
+    /// Envía un mensaje en HTML de Telegram (ver <see cref="FormatoTelegram"/>). Con <paramref name="enlace"/> https
+    /// agrega un botón para abrirlo en la plataforma.
+    /// </summary>
+    public async Task<bool> EnviarAsync(long chatId, string texto, bool pedirContacto = false, bool quitarTeclado = false,
+        string? enlace = null, string? textoEnlace = null, CancellationToken ct = default)
     {
         if (!Configurado) return false;
         object? teclado = pedirContacto
             ? new { keyboard = new[] { new[] { new { text = "📱 Compartir mi número", request_contact = true } } }, one_time_keyboard = true, resize_keyboard = true }
-            : quitarTeclado ? new { remove_keyboard = true } : null;
-        using var respuesta = await http.PostAsJsonAsync(Url("sendMessage"), new { chat_id = chatId, text = texto, reply_markup = teclado }, Json, ct).ConfigureAwait(false);
+            : quitarTeclado ? new { remove_keyboard = true }
+            : enlace is not null && enlace.StartsWith("https://", StringComparison.Ordinal)
+                ? new { inline_keyboard = new[] { new[] { new { text = $"{textoEnlace ?? "Abrir en la plataforma"} ↗", url = enlace } } } }
+                : null;
+        using var respuesta = await http.PostAsJsonAsync(Url("sendMessage"),
+            new { chat_id = chatId, text = texto, parse_mode = "HTML", link_preview_options = new { is_disabled = true }, reply_markup = teclado }, Json, ct).ConfigureAwait(false);
         return respuesta.IsSuccessStatusCode;
     }
 

@@ -103,7 +103,7 @@ public sealed partial class DespachadorNotificaciones(
         foreach (var u in usuarios.Where(u => aviso.PorTelegram && u.Telegram is { Verificado: true, ChatId: not null }))
         {
             chatsUsuarios.Add(u.Telegram.ChatId!.Value);
-            registros.Add(Registro(aviso, "telegram", u.Id.ToString(), await EnviarTelegramAsync(u.Telegram.ChatId.Value, aviso.TextoTelegram, ct).ConfigureAwait(false)));
+            registros.Add(Registro(aviso, "telegram", u.Id.ToString(), await EnviarTelegramAsync(u.Telegram.ChatId.Value, aviso, ct).ConfigureAwait(false)));
         }
 
         if (aviso.PorTelegram && aviso.CuentasFijas)
@@ -111,7 +111,7 @@ public sealed partial class DespachadorNotificaciones(
             // Una cuenta fija que además es usuario registrado ya lo recibió arriba.
             foreach (var chat in opciones.ChatsFijos.Where(c => !chatsUsuarios.Contains(c)))
             {
-                registros.Add(Registro(aviso, "telegram", "fija", await EnviarTelegramAsync(chat, aviso.TextoTelegram, ct).ConfigureAwait(false)));
+                registros.Add(Registro(aviso, "telegram", "fija", await EnviarTelegramAsync(chat, aviso, ct).ConfigureAwait(false)));
             }
         }
 
@@ -171,9 +171,9 @@ public sealed partial class DespachadorNotificaciones(
             .AnyAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task<bool> EnviarTelegramAsync(long chat, string texto, CancellationToken ct)
+    private async Task<bool> EnviarTelegramAsync(long chat, Aviso aviso, CancellationToken ct)
     {
-        var ok = await IntentarAsync(() => telegram.EnviarAsync(chat, texto, ct: ct)).ConfigureAwait(false);
+        var ok = await IntentarAsync(() => telegram.EnviarAsync(chat, aviso.TextoTelegram, ct: ct, enlace: aviso.Correo.Enlace, textoEnlace: aviso.Correo.TextoEnlace)).ConfigureAwait(false);
         await Task.Delay(PausaEntreMensajes, ct).ConfigureAwait(false);
         return ok;
     }

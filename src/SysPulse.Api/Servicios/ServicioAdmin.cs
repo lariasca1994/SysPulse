@@ -124,8 +124,10 @@ public sealed partial class ServicioAdmin(
         if (usuario is not null)
         {
             var mensaje = aprobar
-                ? $"✅ Monitoreo e incidentes TI: tu solicitud de rol gestor fue aprobada por {adminNombre}. Vuelve a iniciar sesión para usar tus nuevos permisos."
-                : $"Monitoreo e incidentes TI: tu solicitud de rol gestor fue rechazada por {adminNombre}. Motivo: {comentario}";
+                ? FormatoTelegram.Mensaje("✅", "Solicitud de rol gestor aprobada",
+                    $"La aprobó <b>{FormatoTelegram.Esc(adminNombre)}</b>.\n\n<i>Vuelve a iniciar sesión para usar tus nuevos permisos.</i>")
+                : FormatoTelegram.Mensaje("⛔", "Solicitud de rol gestor rechazada",
+                    $"La rechazó <b>{FormatoTelegram.Esc(adminNombre)}</b>.\n▸ <b>Motivo:</b> {FormatoTelegram.Esc(comentario)}");
             await AvisarAsync(usuario, mensaje, ct).ConfigureAwait(false);
         }
         return null;
@@ -143,7 +145,7 @@ public sealed partial class ServicioAdmin(
         await mongo.SolicitudesRol.UpdateManyAsync(x => x.UsuarioId == id && x.Estado == "aprobada",
             Builders<SolicitudRolDoc>.Update.Set(x => x.Estado, "revocada"), cancellationToken: ct).ConfigureAwait(false);
         await auditoria.RegistrarAsync("admin.gestor_revocado", adminId, null, $"vuelve a {nivel}", "usuario", usuarioId, ct).ConfigureAwait(false);
-        await AvisarAsync(u, $"Monitoreo e incidentes TI: el administrador revocó tu rol gestor. Vuelves a tu nivel {nivel}.", ct).ConfigureAwait(false);
+        await AvisarAsync(u, FormatoTelegram.Mensaje("↩️", "Rol gestor revocado", $"El administrador revocó tu rol gestor. Vuelves a tu nivel <b>{FormatoTelegram.Esc(nivel)}</b>."), ct).ConfigureAwait(false);
         return null;
     }
 

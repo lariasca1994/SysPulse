@@ -6,6 +6,7 @@ using SysPulse.Domain;
 using SysPulse.Infrastructure.Cuentas;
 using SysPulse.Infrastructure.Notificaciones;
 using SysPulse.Infrastructure.Persistencia;
+using SysPulse.Infrastructure.Telegram;
 
 namespace SysPulse.Api.Servicios;
 
@@ -266,14 +267,14 @@ public sealed class ServicioIncidentes(
     {
         var cerrada = e.Tipo == "cerrado";
         var titulo = cerrada ? $"✅ Advertencia superada en {nombreHost}" : $"🟡 Advertencia en {nombreHost}";
-        var linea = cerrada
-            ? $"{Etiquetas.Nombre(e.Metrica)}: {Etiquetas.Valor(e.Metrica, e.Valor)}"
-            : $"{Etiquetas.Nombre(e.Metrica)}: {Etiquetas.Valor(e.Metrica, e.Valor)} (umbral {Etiquetas.Valor(e.Metrica, e.Umbral)})";
-        var texto = $"{titulo}\n{linea}\nHora: {Hora(e.Ts)}\n{opcionesCuentas.UrlWeb}/hosts/{Uri.EscapeDataString(e.Host)}";
+        var enlace = $"{opcionesCuentas.UrlWeb}/hosts/{Uri.EscapeDataString(e.Host)}";
+        var texto = FormatoTelegram.Aviso(titulo, [
+            (Etiquetas.Nombre(e.Metrica), cerrada ? Etiquetas.Valor(e.Metrica, e.Valor) : $"{Etiquetas.Valor(e.Metrica, e.Valor)} (umbral {Etiquetas.Valor(e.Metrica, e.Umbral)})"),
+            ("Hora", Hora(e.Ts))]);
         cola.Encolar(new Aviso(
             cerrada ? "advertencia-cierre" : "advertencia", e.ClaveDedup, null, "advertencia", false,
             [nameof(NivelEscalamiento.N1)], false, false, [], !e.RespaldoEnviado, texto,
-            new ContenidoCorreo(titulo, titulo, "advertencia", [], null, null), Enfriamiento));
+            new ContenidoCorreo(titulo, titulo, "advertencia", [], enlace, "Ver el equipo"), Enfriamiento));
     }
 
     // ───────────── Consultas ─────────────
@@ -580,8 +581,7 @@ public sealed class ServicioIncidentes(
     {
         var esP1 = p1 || inc.Prioridad == nameof(Prioridad.P1);
         var enlace = $"{opcionesCuentas.UrlWeb}/incidentes/{inc.Id}";
-        var lineas = string.Join("\n", filas.Select(f => $"{f.Item1}: {f.Item2}"));
-        var texto = $"{titulo}\n{inc.Titulo}\n{lineas}\n{enlace}";
+        var texto = FormatoTelegram.Aviso(titulo, [("Incidente", inc.Titulo), .. filas, ("Prioridad", inc.Prioridad)]);
         var tono = severidad == "informativo" ? (motivo is "cierre" or "recuperacion" ? "ok" : "info") : motivo == "jerarquico" ? "advertencia" : "critico";
         return new Aviso(
             motivo, clave ?? $"{inc.Id}:{motivo}", inc.Id.ToString(), severidad, esP1 && severidad != "informativo",
