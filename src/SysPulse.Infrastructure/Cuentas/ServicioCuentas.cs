@@ -174,7 +174,7 @@ public sealed class ServicioCuentas(
                 .FirstOrDefaultAsync(ct).ConfigureAwait(false);
             if (v is null)
             {
-                await telegram.EnviarAsync(chatId, "Este enlace de verificación no es válido o ya venció. Pide uno nuevo desde Monitoreo e incidentes TI.", ct: ct).ConfigureAwait(false);
+                await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("⌛", "El enlace no es válido o ya venció", "Pide uno nuevo desde la plataforma."), ct: ct).ConfigureAwait(false);
                 return;
             }
             var usuario = await db.Usuarios.Find(u => u.Id == v.UsuarioId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
@@ -186,14 +186,14 @@ public sealed class ServicioCuentas(
             {
                 if (!ReglasRegistro.CoincideUsuario(usuario.Telegram.Usuario, mensaje.De?.Usuario))
                 {
-                    await telegram.EnviarAsync(chatId, $"Tu cuenta de Telegram no coincide con @{usuario.Telegram.Usuario}, que es la que registraste en Monitoreo e incidentes TI. Inicia el bot desde esa cuenta o corrige tu @usuario.", ct: ct).ConfigureAwait(false);
+                    await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("⚠️", "Esta cuenta de Telegram no coincide", $"Registraste <b>@{FormatoTelegram.Esc(usuario.Telegram.Usuario)}</b>. Inicia el bot desde esa cuenta o corrige tu @usuario en la plataforma."), ct: ct).ConfigureAwait(false);
                     return;
                 }
                 await EnviarCodigoAsync(v.Id, chatId, ct).ConfigureAwait(false);
             }
             else
             {
-                await telegram.EnviarAsync(chatId, "Para confirmar que el número es tuyo, toca el botón «📱 Compartir mi número».", pedirContacto: true, ct: ct).ConfigureAwait(false);
+                await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("📱", "Confirma tu número", "Toca el botón <b>Compartir mi número</b> que aparece abajo."), pedirContacto: true, ct: ct).ConfigureAwait(false);
             }
             return;
         }
@@ -210,14 +210,14 @@ public sealed class ServicioCuentas(
             var coincide = ReglasRegistro.CoincideTelefono(cifrado.Descifrar(usuario.Telegram.TelefonoCifrado), mensaje.Contacto.Telefono);
             if (!esPropio || !coincide)
             {
-                await telegram.EnviarAsync(chatId, "Ese número no coincide con el que registraste en Monitoreo e incidentes TI. Comparte el número de esta cuenta de Telegram.", quitarTeclado: true, ct: ct).ConfigureAwait(false);
+                await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("⚠️", "El número no coincide", "Comparte el número de esta cuenta de Telegram, el mismo que registraste en la plataforma."), quitarTeclado: true, ct: ct).ConfigureAwait(false);
                 return;
             }
             await EnviarCodigoAsync(v.Id, chatId, ct).ConfigureAwait(false);
             return;
         }
 
-        await telegram.EnviarAsync(chatId, "Hola, soy el bot de Monitoreo e incidentes TI. Para vincular tu cuenta, usa el enlace «Verificar en Telegram» que aparece al registrarte.", ct: ct).ConfigureAwait(false);
+        await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("👋", "Hola, soy el bot de avisos", "Para vincular tu cuenta, usa el enlace <b>Verificar en Telegram</b> que aparece al registrarte."), ct: ct).ConfigureAwait(false);
     }
 
     private async Task EnviarCodigoAsync(ObjectId verificacionId, long chatId, CancellationToken ct)
@@ -226,7 +226,7 @@ public sealed class ServicioCuentas(
         if (v is null) return;
         if (v.CodigosEnviados >= MaxCodigosTelegram)
         {
-            await telegram.EnviarAsync(chatId, "Se alcanzó el máximo de códigos. Pide un nuevo enlace desde Monitoreo e incidentes TI.", quitarTeclado: true, ct: ct).ConfigureAwait(false);
+            await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("⛔", "Se alcanzó el máximo de códigos", "Pide un enlace nuevo desde la plataforma."), quitarTeclado: true, ct: ct).ConfigureAwait(false);
             return;
         }
         var codigo = Cifrado.Codigo6();
@@ -236,7 +236,7 @@ public sealed class ServicioCuentas(
             .Set(x => x.Intentos, 0)
             .Inc(x => x.CodigosEnviados, 1)
             .Set(x => x.Expira, DateTime.UtcNow + VigenciaCodigoTelegram), cancellationToken: ct).ConfigureAwait(false);
-        await telegram.EnviarAsync(chatId, $"Tu código de verificación de Monitoreo e incidentes TI es: {codigo}\nVence en 10 minutos. No lo compartas con nadie.", quitarTeclado: true, ct: ct).ConfigureAwait(false);
+        await telegram.EnviarAsync(chatId, FormatoTelegram.Mensaje("🔑", "Tu código de verificación", $"<code>{FormatoTelegram.Esc(codigo)}</code>\n\n<i>Vence en 10 minutos. No lo compartas con nadie.</i>"), quitarTeclado: true, ct: ct).ConfigureAwait(false);
     }
 
     public async Task<string?> ConfirmarTelegramAsync(string usuarioId, string? codigo, string? ip, CancellationToken ct)
@@ -262,7 +262,7 @@ public sealed class ServicioCuentas(
             .Set(u => u.Telegram.VerificadoEn, DateTime.UtcNow), cancellationToken: ct).ConfigureAwait(false);
         await db.Verificaciones.DeleteOneAsync(x => x.Id == v.Id, ct).ConfigureAwait(false);
         await auditoria.RegistrarAsync("cuenta.telegram_verificado", id, ip, ct: ct).ConfigureAwait(false);
-        await telegram.EnviarAsync(v.ChatId.Value, "✅ Listo: tu Telegram quedó vinculado a Monitoreo e incidentes TI. Aquí recibirás los avisos de tu nivel.", ct: ct).ConfigureAwait(false);
+        await telegram.EnviarAsync(v.ChatId.Value, FormatoTelegram.Mensaje("✅", "Telegram vinculado", "Aquí recibirás las alertas, los incidentes y los escalamientos de tu nivel."), ct: ct).ConfigureAwait(false);
         return null;
     }
 
@@ -648,7 +648,8 @@ public sealed class ServicioCuentas(
             try
             {
                 await telegram.EnviarAsync(chat,
-                    $"🔐 Monitoreo e incidentes TI: se configuró una app autenticadora nueva en tu cuenta ({DateTime.UtcNow:dd/MM HH:mm} UTC). La anterior ya no sirve y se cerraron las demás sesiones.\nSi no fuiste tú, avisa al administrador de inmediato.",
+                    FormatoTelegram.Mensaje("🔐", "App autenticadora nueva",
+                        $"Se configuró una app autenticadora nueva en tu cuenta. La anterior ya no sirve y se cerraron las demás sesiones.\n\n<i>{FormatoTelegram.Fecha(DateTime.UtcNow)} · hora de Colombia</i>\n<b>Si no fuiste tú, avisa al administrador de inmediato.</b>"),
                     ct: ct).ConfigureAwait(false);
             }
             catch (HttpRequestException)
@@ -841,7 +842,8 @@ public sealed class ServicioCuentas(
         try
         {
             await telegram.EnviarAsync(chat,
-                $"🔐 Monitoreo e incidentes TI: la contraseña de tu cuenta se cambió ({DateTime.UtcNow:dd/MM HH:mm} UTC). Se cerraron las demás sesiones{(codigosNuevos ? " y tus códigos de recuperación anteriores ya no sirven (los nuevos solo se ven en la plataforma)" : "")}.\nSi no fuiste tú, avisa al administrador de inmediato.",
+                FormatoTelegram.Mensaje("🔐", "Tu contraseña cambió",
+                    $"Se cerraron las demás sesiones{(codigosNuevos ? " y tus códigos de recuperación anteriores ya no sirven (los nuevos solo se ven en la plataforma)" : "")}.\n\n<i>{FormatoTelegram.Fecha(DateTime.UtcNow)} · hora de Colombia</i>\n<b>Si no fuiste tú, avisa al administrador de inmediato.</b>"),
                 ct: ct).ConfigureAwait(false);
         }
         catch (HttpRequestException)
